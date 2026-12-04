@@ -10,7 +10,7 @@ const CONFIG = {
     WS_URL: 'wss://menu4.xyz/ws/database-updates',
   },
   testing: {
-    API_HOST: 'https://menusmitra.xyz',
+    API_HOST: 'https://menusmitra.xyz/uat',
     WS_URL: 'wss://menusmitra.xyz/ws/database-updates',
   },
   development: {
@@ -22,10 +22,10 @@ const CONFIG = {
 const { API_HOST, WS_URL } = CONFIG[CURRENT_ENV] || CONFIG.development;
 
 // Common base paths used across the app (v2.3)
-export const V2_COMMON_BASE = `${API_HOST}/v2.3/common`;
+export const V2_COMMON_BASE = `${API_HOST}/2.4.0/kds`;
 
 // Realtime orders: wss://<API_HOST>/v2.3/common/ws/<outlet_id>
-export const WS_ORDER_BASE = `${String(API_HOST).replace(/^https:/, "wss:")}/v2.3/common/ws`;
+export const WS_ORDER_BASE = `${String(API_HOST).replace(/^https:/, "wss:")}/2.4.0/common/ws`;
 export const V2_3_COMMON_BASE = V2_COMMON_BASE;
 export const COMMON_API_BASE = `${API_HOST}/common_api`;
 
@@ -34,7 +34,7 @@ export const AUTH_API_BASE =
   process.env.REACT_APP_AUTH_API_URL || V2_COMMON_BASE;
 
 /** app_type sent to POST /v2.3/common/verify_pin */
-export const AUTH_APP_TYPE = "admin";
+export const AUTH_APP_TYPE = "kds";
 
 // Base API URL (alias for convenience)
 export const API_URL = V2_COMMON_BASE;

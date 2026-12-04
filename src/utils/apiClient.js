@@ -2,6 +2,7 @@
  * Shared auth headers and session fields for MenuMitra APIs.
  * verify_pin (v2.3) binds the JWT to device_id — all authenticated calls must send the same device_id.
  */
+import { AUTH_APP_TYPE } from "../config";
 
 export function getAccessToken() {
   return localStorage.getItem("access_token") || "";
@@ -35,14 +36,15 @@ export function getDeviceSessionFields() {
   };
 }
 
-/** get_outlet_list and other admin-panel APIs */
+/** get_outlet_list — KDS app, not the admin panel handler */
 export function getAdminSessionBody(extra = {}) {
   const userId = getUserId();
 
   return {
     ...getDeviceSessionFields(),
     ...(userId ? { owner_id: String(userId) } : {}),
-    app_source: "admin",
+    app_source: AUTH_APP_TYPE,
+    app_type: AUTH_APP_TYPE,
     ...extra,
   };
 }
