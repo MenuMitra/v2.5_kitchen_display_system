@@ -2,6 +2,7 @@ import axios from "axios";
 import { AUTH_API_BASE, AUTH_APP_TYPE, APP_INFO } from "../config";
 import { getDevicePayload, isRememberDevice } from "../utils/deviceService";
 import {
+  extractApiResponseMessage,
   getApiErrorMessage,
   isMobileNotFoundMessage,
   isNoActiveSessionMessage,
@@ -25,7 +26,7 @@ function baseAuthPayload(mobile, appType = AUTH_APP_TYPE) {
       mobile,
       app_type: "kds",
       version: APP_INFO.version,
-      role: ["admin", "chef", "super_owner"],
+      role: ["admin", "chef", "super_owner", "owner"],
       ...getDevicePayload(),
     };
   }
@@ -33,7 +34,7 @@ function baseAuthPayload(mobile, appType = AUTH_APP_TYPE) {
   return {
     mobile,
     app_type: appType,
-    role: ["admin", "chef", "super_owner"],
+    role: ["admin", "chef", "super_owner", "owner"],
     version: APP_INFO.version,
     ...getDevicePayload(),
   };
@@ -66,17 +67,11 @@ function extractCheckMobileUser(data) {
   };
 }
 
-function responseText(data) {
-  const message = typeof data?.message === "string" ? data.message : "";
-  const detail = typeof data?.detail === "string" ? data.detail : "";
-  return message || detail;
-}
-
 function normalizeCheckMobileResponse(data, httpStatus) {
-  const combined = responseText(data);
+  const combined = extractApiResponseMessage(data);
+  const errorCode = data?.code ?? data?.error?.code;
 
   if (
-    httpStatus === 404 ||
     isMobileNotFoundMessage(combined) ||
     isMobileNotFoundMessage(data?.detail)
   ) {
@@ -89,7 +84,14 @@ function normalizeCheckMobileResponse(data, httpStatus) {
     };
   }
 
-  if (data?.locked || data?.code === "ACCOUNT_LOCKED" || httpStatus === 423) {
+  if (httpStatus === 404) {
+    return {
+      success: false,
+      message: combined || "Unable to verify mobile number (404).",
+    };
+  }
+
+  if (data?.locked || errorCode === "ACCOUNT_LOCKED" || httpStatus === 423) {
     return {
       success: true,
       exists: true,
@@ -124,7 +126,7 @@ function normalizeCheckMobileResponse(data, httpStatus) {
   if (
     data?.requires_pin_setup ||
     data?.requires_otp ||
-    data?.code === "PIN_NOT_SET" ||
+    errorCode === "PIN_NOT_SET" ||
     /otp.*sent/i.test(combined)
   ) {
     return {
@@ -194,13 +196,14 @@ function normalizeCheckMobileError(error) {
 
 function parseError(error) {
   const data = error.response?.data;
+  const message = getApiErrorMessage(error);
   return {
-    message: getApiErrorMessage(error),
-    code: data?.code,
+    message,
+    code: data?.code ?? data?.error?.code,
     attemptsRemaining: data?.attempts_remaining,
     lockedUntil: data?.locked_until,
     requiresOtp: data?.requires_otp || data?.requires_pin_setup,
-    needsLoginSession: isNoActiveSessionMessage(data?.message),
+    needsLoginSession: isNoActiveSessionMessage(message),
   };
 }
 
@@ -211,8 +214,8 @@ function normalizeLoginResponse(data) {
   if (data.success === false) {
     return {
       success: false,
-      message: data.message || "Invalid PIN",
-      code: data.code,
+      message: extractApiResponseMessage(data) || "Invalid PIN",
+      code: data.code ?? data.error?.code,
     };
   }
 
@@ -257,7 +260,7 @@ async function establishLoginSession(mobile, appType = AUTH_APP_TYPE) {
       return { success: true, role: data.role, user: extractCheckMobileUser(data) };
     }
 
-    const combined = responseText(data);
+    const combined = extractApiResponseMessage(data);
     if (isMobileNotFoundMessage(combined)) {
       return { success: false, message: MOBILE_NOT_FOUND_MESSAGE };
     }
@@ -277,10 +280,10 @@ async function establishLoginSession(mobile, appType = AUTH_APP_TYPE) {
       };
     }
 
-    const { data, status } = error.response;
-    const combined = responseText(data);
+    const { data } = error.response;
+    const combined = extractApiResponseMessage(data);
 
-    if (isMobileNotFoundMessage(combined) || status === 404) {
+    if (isMobileNotFoundMessage(combined)) {
       return { success: false, message: MOBILE_NOT_FOUND_MESSAGE };
     }
 
@@ -325,7 +328,7 @@ export const authService = {
       }
 
       const data = response.data;
-      const combined = responseText(data);
+      const combined = extractApiResponseMessage(data);
 
       return {
         success: false,
@@ -494,12 +497,14 @@ export const authService = {
 
   refreshToken: async (refreshToken) => {
     try {
-      const { data } = await axios.post(authUrl("/token/refresh"), {
+      const endpoint = isLocalAuthServer ? "/token/refresh" : "/refresh_token";
+      const { data } = await axios.post(authUrl(endpoint), {
         refresh_token: refreshToken,
       });
       return {
         success: true,
-        access_token: data.access || data.access_token,
+        access_token: data.access_token || data.access || data.token,
+        refresh_token: data.refresh_token || data.refresh,
       };
     } catch (error) {
       return { success: false, ...parseError(error) };

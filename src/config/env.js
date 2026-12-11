@@ -1,13 +1,13 @@
 // Centralized environment configuration for API and WebSocket endpoints
 
 // SINGLE SWITCH: change this to 'production' | 'testing' | 'development'
-const CURRENT_ENV = 'testing';
+const CURRENT_ENV = 'production';
 
 // Host configuration per environment
 const CONFIG = {
   production: {
-    API_HOST: 'https://menu4.xyz',
-    WS_URL: 'wss://menu4.xyz/ws/database-updates',
+    API_HOST: 'https://172.105.63.43/production',
+    WS_URL: 'wss://172.105.63.43/production/ws/database-updates',
   },
   testing: {
     API_HOST: 'https://menusmitra.xyz',

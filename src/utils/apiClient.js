@@ -49,7 +49,7 @@ export function getAdminSessionBody(extra = {}) {
   };
 }
 
-/** Logout body — must match verify_pin token (app_type: admin) */
+/** Logout body — must match verify_pin token (app_type: AUTH_APP_TYPE) */
 export function getLogoutBody() {
   const userId = getUserId();
   const userRole =
@@ -59,9 +59,9 @@ export function getLogoutBody() {
   return {
     ...(userId ? { user_id: userId } : {}),
     role: userRole,
-    app: "admin",
-    app_type: "admin",
-    app_source: "admin",
+    app: AUTH_APP_TYPE,
+    app_type: AUTH_APP_TYPE,
+    app_source: AUTH_APP_TYPE,
     device_token: deviceId,
     device_id: deviceId,
   };

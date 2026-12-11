@@ -1,13 +1,13 @@
 import packageJson from "../package.json";
 
 // SINGLE SWITCH: change this to 'production' | 'testing' | 'development'
-export const CURRENT_ENV = 'testing';
+export const CURRENT_ENV = 'production';
 
 // Host configuration per environment
 const CONFIG = {
   production: {
-    API_HOST: 'https://menu4.xyz',
-    WS_URL: 'wss://menu4.xyz/ws/database-updates',
+    API_HOST: 'https://172.105.63.43/production',
+    WS_URL: 'wss://172.105.63.43/production/ws/database-updates',
   },
   testing: {
     API_HOST: 'https://menusmitra.xyz/uat',
@@ -21,17 +21,18 @@ const CONFIG = {
 
 const { API_HOST, WS_URL } = CONFIG[CURRENT_ENV] || CONFIG.development;
 
-// Common base paths used across the app (v2.3)
+// Common base paths used across the app (v2.4)
 export const V2_COMMON_BASE = `${API_HOST}/2.4.0/kds`;
+export const V2_4_COMMON_BASE = `${API_HOST}/2.4.0/common`;
 
-// Realtime orders: wss://<API_HOST>/v2.3/common/ws/<outlet_id>
+// Realtime orders: wss://<API_HOST>/2.4.0/common/ws/<outlet_id>
 export const WS_ORDER_BASE = `${String(API_HOST).replace(/^https:/, "wss:")}/2.4.0/common/ws`;
 export const V2_3_COMMON_BASE = V2_COMMON_BASE;
 export const COMMON_API_BASE = `${API_HOST}/common_api`;
 
-// PIN auth — verify_pin on same v2.3 base (override with REACT_APP_AUTH_API_URL for local server)
+// PIN auth — /login and /verify_pin live under /2.4.0/common (override with REACT_APP_AUTH_API_URL for local server)
 export const AUTH_API_BASE =
-  process.env.REACT_APP_AUTH_API_URL || V2_COMMON_BASE;
+  process.env.REACT_APP_AUTH_API_URL || V2_4_COMMON_BASE;
 
 /** app_type sent to POST /v2.3/common/verify_pin */
 export const AUTH_APP_TYPE = "kds";
