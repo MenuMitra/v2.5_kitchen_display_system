@@ -10,7 +10,8 @@ import React, {
 import { useNavigate } from "react-router-dom";
 import Header from "../components/Header";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { V2_COMMON_BASE, COMMON_API_BASE, WS_ORDER_BASE } from "../config";
+import { V2_COMMON_BASE, WS_ORDER_BASE } from "../config";
+import { authService } from "../services/authService";
 import { buildAuthHeaders, getDeviceSessionFields } from "../utils/apiClient";
 import { logoutAndRedirect } from "../utils/authStorage";
 import { createOrderWebSocket } from "../utils/orderWebSocket";
@@ -355,17 +356,15 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
   }, [clearOptimisticOrder, recordOptimisticOrder, setCookingOrders, setPlacedOrders, setPaidOrders, setServedOrders, saveLocalServedOrder, removeLocalServedOrder]);
 
   const refreshToken = useCallback(async () => {
-    const refreshToken = localStorage.getItem("refresh_token");
-    if (!refreshToken) return false;
+    const storedRefreshToken = localStorage.getItem("refresh_token");
+    if (!storedRefreshToken) return false;
     try {
-      const response = await fetch(`${COMMON_API_BASE}/token/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh: refreshToken }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        localStorage.setItem("access_token", data.access);
+      const result = await authService.refreshToken(storedRefreshToken);
+      if (result.success && result.access_token) {
+        localStorage.setItem("access_token", result.access_token);
+        if (result.refresh_token) {
+          localStorage.setItem("refresh_token", result.refresh_token);
+        }
         return true;
       }
       return false;

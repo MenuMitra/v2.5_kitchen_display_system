@@ -4,7 +4,7 @@ import logo from "../assets/logo.png";
 import OutletDropdown from "./OutletDropdown";
 import SubscriptionRemainDay from "./SubscriptionRemainDay";
 import { ENV } from "../config/env";
-import { V2_COMMON_BASE } from "../config";
+import { AUTH_API_BASE } from "../config";
 import { buildAuthHeaders, getLogoutBody } from "../utils/apiClient";
 import { clearAuthSession } from "../utils/authStorage";
 import {
@@ -89,7 +89,7 @@ function Header({
     try {
       const logoutData = getLogoutBody();
 
-      await fetch(`${V2_COMMON_BASE}/logout`, {
+      await fetch(`${AUTH_API_BASE}/logout`, {
         method: "POST",
         headers: buildAuthHeaders(),
         body: JSON.stringify(logoutData),

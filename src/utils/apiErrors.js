@@ -7,18 +7,16 @@ export const NO_ACTIVE_SESSION_MESSAGE =
   "No active login session found. Please login first.";
 
 /**
- * Extract a user-facing message from axios/API errors.
+ * Extract a message string from an API response body (supports v2.3 and v2.4 error shapes).
  */
-export function getApiErrorMessage(error, fallback = DEFAULT_MESSAGE) {
-  if (!error) return fallback;
+export function extractApiResponseMessage(data) {
+  if (!data || typeof data !== "object") return "";
 
-  const data = error.response?.data;
-
-  if (typeof data?.detail === "string" && data.detail.trim()) {
+  if (typeof data.detail === "string" && data.detail.trim()) {
     return data.detail.trim();
   }
 
-  if (Array.isArray(data?.detail)) {
+  if (Array.isArray(data.detail)) {
     const fromArray = data.detail
       .map((item) => (typeof item === "string" ? item : item?.msg || item?.message || ""))
       .filter(Boolean)
@@ -26,9 +24,25 @@ export function getApiErrorMessage(error, fallback = DEFAULT_MESSAGE) {
     if (fromArray) return fromArray;
   }
 
-  if (typeof data?.message === "string" && data.message.trim()) {
+  if (typeof data.message === "string" && data.message.trim()) {
     return data.message.trim();
   }
+
+  if (typeof data.error?.message === "string" && data.error.message.trim()) {
+    return data.error.message.trim();
+  }
+
+  return "";
+}
+
+/**
+ * Extract a user-facing message from axios/API errors.
+ */
+export function getApiErrorMessage(error, fallback = DEFAULT_MESSAGE) {
+  if (!error) return fallback;
+
+  const fromBody = extractApiResponseMessage(error.response?.data);
+  if (fromBody) return fromBody;
 
   if (typeof error.message === "string" && error.message.trim()) {
     if (error.message === "Network Error") {
@@ -47,6 +61,9 @@ export function isMobileNotFoundMessage(text) {
     lower.includes("does not exist") ||
     lower.includes("not registered") ||
     lower.includes("user not found") ||
+    lower.includes("mobile not found") ||
+    lower.includes("mobile number not found") ||
+    lower.includes("no user found") ||
     lower.includes("not found with this mobile")
   );
 }
