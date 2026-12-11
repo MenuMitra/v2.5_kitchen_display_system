@@ -24,6 +24,7 @@ const { API_HOST, WS_URL } = CONFIG[CURRENT_ENV] || CONFIG.development;
 // Common base paths used across the app (v2.4)
 export const V2_COMMON_BASE = `${API_HOST}/2.4.0/kds`;
 export const V2_4_COMMON_BASE = `${API_HOST}/2.4.0/common`;
+export const V2_4_POS_BASE = `${API_HOST}/2.4.0/pos`;
 
 // Realtime orders: wss://<API_HOST>/2.4.0/common/ws/<outlet_id>
 export const WS_ORDER_BASE = `${String(API_HOST).replace(/^https:/, "wss:")}/2.4.0/common/ws`;

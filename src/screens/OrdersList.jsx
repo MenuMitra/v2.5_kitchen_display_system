@@ -10,12 +10,13 @@ import React, {
 import { useNavigate } from "react-router-dom";
 import Header from "../components/Header";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { V2_COMMON_BASE, WS_ORDER_BASE } from "../config";
+import { V2_COMMON_BASE, V2_4_POS_BASE, WS_ORDER_BASE } from "../config";
 import { authService } from "../services/authService";
 import { buildAuthHeaders, getDeviceSessionFields } from "../utils/apiClient";
 import { logoutAndRedirect } from "../utils/authStorage";
 import { createOrderWebSocket } from "../utils/orderWebSocket";
 import { notifyOrderEvent, requestNotificationPermission } from "../utils/orderNotifications";
+import { buildAllOrders, buildPickUpOrders, getVisibleCookingOrders } from "../utils/orderTabs";
 
 const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
   const navigate = useNavigate();
@@ -115,41 +116,6 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
   }, []);
   const servingMenuItemsRef = useRef(new Set());
 
-  const getServedOrdersStorageKey = useCallback(() => {
-    const outletId = localStorage.getItem("outlet_id") || "none";
-    return `kds_served_orders_${outletId}`;
-  }, []);
-
-  // Helper functions to manage served orders in localStorage (scoped per outlet)
-  const getLocalServedOrders = useCallback(() => {
-    try {
-      const stored = localStorage.getItem(getServedOrdersStorageKey());
-      return stored ? JSON.parse(stored) : {};
-    } catch {
-      return {};
-    }
-  }, [getServedOrdersStorageKey]);
-
-  const saveLocalServedOrder = useCallback((order) => {
-    try {
-      const served = getLocalServedOrders();
-      served[String(order.order_id)] = order;
-      localStorage.setItem(getServedOrdersStorageKey(), JSON.stringify(served));
-    } catch (e) {
-      console.error("Error saving served order:", e);
-    }
-  }, [getLocalServedOrders, getServedOrdersStorageKey]);
-
-  const removeLocalServedOrder = useCallback((orderId) => {
-    try {
-      const served = getLocalServedOrders();
-      delete served[String(orderId)];
-      localStorage.setItem(getServedOrdersStorageKey(), JSON.stringify(served));
-    } catch (e) {
-      console.error("Error removing served order:", e);
-    }
-  }, [getLocalServedOrders, getServedOrdersStorageKey]);
-
   const [manualMode, setManualMode] = useState(() => {
     const saved = localStorage.getItem("kds_manual_mode");
     return saved ? JSON.parse(saved) : true;
@@ -169,6 +135,15 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
   const shouldFetchOrders = canConnectWs && isWsConnected;
 
   const previousOutletRef = useRef(currentOutletId);
+
+  // Clear any legacy localStorage served-order cache for the current outlet
+  useEffect(() => {
+    try {
+      localStorage.removeItem(`kds_served_orders_${currentOutletId || "none"}`);
+    } catch {
+      // ignore storage errors
+    }
+  }, [currentOutletId]);
 
   // Reset UI state immediately when outlet changes to avoid stale cards from previous outlet.
   useEffect(() => {
@@ -322,8 +297,6 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
       const updatedOrder = formatOrderForStatus(order);
       if (updatedOrder) {
         recordOptimisticOrder(updatedOrder);
-        // Cache the served order in localStorage
-        saveLocalServedOrder(updatedOrder);
         setServedOrders((prev) => {
           const filtered = prev.filter((o) => String(o.order_id) !== stringOrderId);
           return [...filtered, updatedOrder];
@@ -347,13 +320,12 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
 
     if (nextStatus === "cancelled") {
       clearOptimisticOrder(stringOrderId);
-      removeLocalServedOrder(stringOrderId);
       setPlacedOrders((prev) => prev.filter((o) => String(o.order_id) !== stringOrderId));
       setCookingOrders((prev) => prev.filter((o) => String(o.order_id) !== stringOrderId));
       setPaidOrders((prev) => prev.filter((o) => String(o.order_id) !== stringOrderId));
       setServedOrders((prev) => prev.filter((o) => String(o.order_id) !== stringOrderId));
     }
-  }, [clearOptimisticOrder, recordOptimisticOrder, setCookingOrders, setPlacedOrders, setPaidOrders, setServedOrders, saveLocalServedOrder, removeLocalServedOrder]);
+  }, [clearOptimisticOrder, recordOptimisticOrder, setCookingOrders, setPlacedOrders, setPaidOrders, setServedOrders]);
 
   const refreshToken = useCallback(async () => {
     const storedRefreshToken = localStorage.getItem("refresh_token");
@@ -391,7 +363,7 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
         app_source: "kds_app",
       };
 
-      const response = await fetch(`${V2_COMMON_BASE}/update_order_status`, {
+      const response = await fetch(`${V2_4_POS_BASE}/update_order_status`, {
         method: "PATCH",
         headers: buildAuthHeaders(),
         body: JSON.stringify(data),
@@ -407,6 +379,8 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
         const errorText = await response.text();
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       }
+
+      clearOptimisticOrder(String(orderId));
 
       // Hard-sync after successful "served" transition so Pickup updates immediately
       // and does not wait for manual refresh/next polling tick.
@@ -556,30 +530,15 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
 
         const normalizedServerServed = serverServed.map(normalizeServedOrder);
 
-        // Update localStorage with server served orders
-        normalizedServerServed.forEach((order) => {
-          saveLocalServedOrder(order);
-        });
-
-        // Merge: server served + optimistic + locally cached served orders
+        // Merge only live server served orders and in-flight optimistic updates
         const merged = new Map();
 
-        // Add server served orders
         normalizedServerServed.forEach((order) => {
           merged.set(String(order.order_id), order);
         });
 
-        // Add optimistic served orders
         optimisticServed.forEach((order) => {
           merged.set(String(order.order_id), order);
-        });
-
-        // Add locally cached served orders from localStorage (persist them even if server doesn't return them)
-        const localServed = getLocalServedOrders();
-        Object.values(localServed).forEach((order) => {
-          if (!merged.has(String(order.order_id))) {
-            merged.set(String(order.order_id), order);
-          }
         });
 
         return Array.from(merged.values());
@@ -618,7 +577,7 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
         autoAcceptPlacedOrders(result.placed_orders);
       }
     }
-  }, [canConnectWs, isWsConnected, ordersResponse, queryLoading, queryError, manualMode, onSubscriptionDataChange, autoAcceptPlacedOrders, getLocalServedOrders, saveLocalServedOrder]);
+  }, [canConnectWs, isWsConnected, ordersResponse, queryLoading, queryError, manualMode, onSubscriptionDataChange, autoAcceptPlacedOrders]);
 
   // Refetch when the date filter changes. Do not refetch just because the
   // WebSocket connected — enabling the query already loads the list.
@@ -676,7 +635,7 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
           app_source: "kds_app",
         };
 
-        const response = await fetch(`${V2_COMMON_BASE}/update_order_status`, {
+        const response = await fetch(`${V2_4_POS_BASE}/update_order_status`, {
           method: "PATCH",
           headers: buildAuthHeaders(),
           body: JSON.stringify({ ...getDeviceSessionFields(), ...data }),
@@ -695,6 +654,8 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
           const errorText = await response.text();
           throw new Error(`HTTP ${response.status}: ${errorText}`);
         }
+
+        refetch();
       } catch (error) {
         console.error("Error updating menu item status:", error.message);
         // Revert optimistic update on error
@@ -776,7 +737,7 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
           app_source: "kds_app",
         };
 
-        const response = await fetch(`${V2_COMMON_BASE}/update_order_status`, {
+        const response = await fetch(`${V2_4_POS_BASE}/update_order_status`, {
           method: "PATCH",
           headers: buildAuthHeaders(),
           body: JSON.stringify({ ...getDeviceSessionFields(), ...data }),
@@ -795,6 +756,8 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
           const errorText = await response.text();
           throw new Error(`HTTP ${response.status}: ${errorText}`);
         }
+
+        refetch();
       } catch (error) {
         console.error("Error updating combo item status:", error.message);
         // Revert optimistic update on error
@@ -915,7 +878,7 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
         return;
       }
       try {
-        const response = await fetch(`${V2_COMMON_BASE}/update_order_status`, {
+        const response = await fetch(`${V2_4_POS_BASE}/update_order_status`, {
           method: "PATCH",
           headers: buildAuthHeaders(),
           body: JSON.stringify({
@@ -1133,30 +1096,21 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
 
   const outletName = localStorage.getItem("outlet_name");
 
-  // Prepare merged pick up array
-  const mergedPickUp = useMemo(() => {
-    const map = new Map();
-    [...cookingOrders, ...servedOrders].forEach((o) => {
-      const existing = map.get(o.order_id);
-      if (!existing || existing.order_status !== "served") {
-        map.set(o.order_id, o);
-      }
-    });
-    const orders = Array.from(map.values()).map((o) => ({
-      ...o,
-      order_status: o.order_status === "served" ? "served" : "cooking",
-      menu_details: Array.isArray(o.menu_details) ? o.menu_details.filter((m) => m.menu_status === "served") : [],
-      combo_details: Array.isArray(o.combo_details) ? o.combo_details.filter((c) => c.menu_status === "served") : [],
-    }));
-    return orders.sort((a, b) => new Date(b.date_time || 0).getTime() - new Date(a.date_time || 0).getTime());
-  }, [cookingOrders, servedOrders]);
+  const visibleCookingOrders = useMemo(
+    () => getVisibleCookingOrders(cookingOrders),
+    [cookingOrders]
+  );
 
-  const allOrders = useMemo(() => {
-    // Unique list of all orders for the ALL tab
-    const map = new Map();
-    [...placedOrders, ...cookingOrders, ...servedOrders].forEach(o => map.set(o.order_id, o));
-    return Array.from(map.values()).sort((a, b) => new Date(b.date_time || 0).getTime() - new Date(a.date_time || 0).getTime());
-  }, [placedOrders, cookingOrders, servedOrders]);
+  // Prepare merged pick up array
+  const mergedPickUp = useMemo(
+    () => buildPickUpOrders(cookingOrders, servedOrders),
+    [cookingOrders, servedOrders]
+  );
+
+  const allOrders = useMemo(
+    () => buildAllOrders(placedOrders, cookingOrders, servedOrders),
+    [placedOrders, cookingOrders, servedOrders]
+  );
 
   const getFilteredOrders = () => {
     if (activeTab === "ALL") {
@@ -1170,7 +1124,7 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
       });
     }
     if (activeTab === "PLACED") return renderOrders(placedOrders, "placed");
-    if (activeTab === "COOKING") return renderOrders(cookingOrders, "warning");
+    if (activeTab === "COOKING") return renderOrders(visibleCookingOrders, "warning");
     if (activeTab === "PICK UP") return renderOrders(mergedPickUp, "success");
     return null;
   };
@@ -1217,7 +1171,7 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
                 onClick={() => setActiveTab("COOKING")}
                 className={`px-4 py-1.5 rounded-full ${activeTab === "COOKING" ? "bg-gray-200 text-gray-900" : "text-gray-400 hover:text-white"}`}
               >
-                COOKING ({cookingOrders.length})
+                COOKING ({visibleCookingOrders.length})
               </button>
               <button 
                 onClick={() => setActiveTab("PICK UP")}
