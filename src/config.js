@@ -24,13 +24,14 @@ const { API_HOST, WS_URL } = CONFIG[CURRENT_ENV] || CONFIG.development;
 // Common base paths used across the app (v2.4)
 export const V2_COMMON_BASE = `${API_HOST}/2.4.0/kds`;
 export const V2_4_COMMON_BASE = `${API_HOST}/2.4.0/common`;
+export const V2_4_POS_BASE = `${API_HOST}/2.4.0/pos`;
 
 // Realtime orders: wss://<API_HOST>/2.4.0/common/ws/<outlet_id>
 export const WS_ORDER_BASE = `${String(API_HOST).replace(/^https:/, "wss:")}/2.4.0/common/ws`;
 export const V2_3_COMMON_BASE = V2_COMMON_BASE;
 export const COMMON_API_BASE = `${API_HOST}/common_api`;
 
-// PIN auth — /login and /verify_pin live under /2.4.0/common (override with REACT_APP_AUTH_API_URL for local server)
+// PIN auth — /login, /verify_pin, /logout, /refresh_token live under /2.4.0/common (override with REACT_APP_AUTH_API_URL for local server)
 export const AUTH_API_BASE =
   process.env.REACT_APP_AUTH_API_URL || V2_4_COMMON_BASE;
 

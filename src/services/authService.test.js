@@ -23,18 +23,18 @@ describe("KDS v2.4 auth configuration and service", () => {
     expect(AUTH_API_BASE).toMatch(/\/2\.4\.0\/common$/);
   });
 
-  test("checkMobile calls /2.4.0/common/login with owner role and succeeds for owner response", async () => {
+  test("checkMobile calls /2.4.0/common/login with owner role", async () => {
     axios.post.mockResolvedValueOnce({
       status: 200,
       data: { role: "owner" },
     });
 
-    const result = await authService.checkMobile("9359609894");
+    const result = await authService.checkMobile("8669171879");
 
     expect(axios.post).toHaveBeenCalledWith(
       `${AUTH_API_BASE}/login`,
       expect.objectContaining({
-        mobile: "9359609894",
+        mobile: "8669171879",
         app_type: AUTH_APP_TYPE,
         role: expect.arrayContaining(["admin", "chef", "super_owner", "owner"]),
       })
@@ -64,7 +64,7 @@ describe("KDS v2.4 auth configuration and service", () => {
       },
     });
 
-    const result = await authService.checkMobile("9359609894");
+    const result = await authService.checkMobile("8669171879");
 
     expect(result.success).toBe(false);
     expect(result.message).toBe("Not Found");
@@ -121,9 +121,10 @@ describe("KDS v2.4 auth configuration and service", () => {
 
     const result = await authService.refreshToken("old_refresh");
 
-    expect(axios.post).toHaveBeenCalledWith(`${AUTH_API_BASE}/refresh_token`, {
-      refresh_token: "old_refresh",
-    });
+    expect(axios.post).toHaveBeenCalledWith(
+      `${AUTH_API_BASE}/refresh_token`,
+      { refresh_token: "old_refresh" }
+    );
     expect(result).toEqual({
       success: true,
       access_token: "new_access",
