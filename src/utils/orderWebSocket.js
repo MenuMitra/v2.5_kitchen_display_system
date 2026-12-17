@@ -42,6 +42,20 @@ function isOrderEvent(payload, outletId) {
   return false;
 }
 
+function getRemovedNoticeId(payload) {
+  if (payload?.type !== "notice_alert_removed") return null;
+
+  const noticeId = payload?.data?.notice_id;
+  if (
+    typeof noticeId !== "number" &&
+    (typeof noticeId !== "string" || !noticeId.trim())
+  ) {
+    return null;
+  }
+
+  return String(noticeId);
+}
+
 /**
  * Real-time KDS order channel.
  *
@@ -55,6 +69,7 @@ export function createOrderWebSocket({
   onOpen,
   onClose,
   onOrderEvent,
+  onNoticeAlertRemoved,
 } = {}) {
   if (!wsBaseUrl || !outletId || !accessToken) return null;
 
@@ -103,6 +118,11 @@ export function createOrderWebSocket({
     ws.onmessage = (event) => {
       if (destroyed) return;
       const payload = parsePayload(event.data);
+      const removedNoticeId = getRemovedNoticeId(payload);
+      if (removedNoticeId !== null) {
+        onNoticeAlertRemoved?.(removedNoticeId, payload);
+        return;
+      }
       if (isOrderEvent(payload, outletId)) {
         emitOrderEvent(payload);
       }
