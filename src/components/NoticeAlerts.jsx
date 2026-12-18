@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { V2_4_COMMON_BASE } from "../config";
@@ -35,14 +35,11 @@ async function fetchNoticeAlerts(navigate) {
 }
 
 function NoticeAlert({ alert }) {
-  const [isExpanded, setIsExpanded] = useState(false);
   const title = typeof alert.title === "string" ? alert.title : "";
   const description =
     typeof alert.description === "string" ? alert.description : "";
   const overview = typeof alert.overview === "string" ? alert.overview : "";
   const image = typeof alert.image === "string" ? alert.image : "";
-  const preview = description || overview;
-  const hasDetails = Boolean(!image && (description || overview));
 
   return (
     <article
@@ -76,28 +73,13 @@ function NoticeAlert({ alert }) {
         {!image && title && (
           <h2 className="notice-banner__title">{title}</h2>
         )}
-        {!image && preview && !isExpanded && (
-          <p className="notice-banner__preview">{preview}</p>
+        {!image && description && (
+          <p className="notice-banner__description">{description}</p>
         )}
-        {!image && isExpanded && description && (
-          <p className="notice-banner__details">{description}</p>
-        )}
-        {!image && isExpanded && overview && (
+        {!image && overview && (
           <div className="notice-banner__overview">
             <h3>Overview</h3>
             <p>{overview}</p>
-          </div>
-        )}
-        {hasDetails && (
-          <div className="notice-banner__actions">
-            <button
-              type="button"
-              className="notice-banner__details-button"
-              aria-expanded={isExpanded}
-              onClick={() => setIsExpanded((expanded) => !expanded)}
-            >
-              {isExpanded ? "Show less" : "Read details"}
-            </button>
           </div>
         )}
       </div>
@@ -126,22 +108,18 @@ export default function NoticeAlerts() {
     );
   }
 
-  const visibleAlerts = alerts
-    .map((alert, index) => ({
-      alert,
-      key: String(alert.notice_id ?? `${alert.timestamp ?? "notice"}-${index}`),
-    }))
-    .filter(({ alert }) => {
-      return alert.title || alert.description || alert.overview || alert.image;
-    });
+  const latestAlert = alerts.find((alert) => {
+    return alert.title || alert.description || alert.overview || alert.image;
+  });
 
-  if (visibleAlerts.length === 0) return null;
+  if (!latestAlert) return null;
 
   return (
     <section className="notice-alerts" aria-label="Notice alerts">
-      {visibleAlerts.map(({ alert, key }) => (
-        <NoticeAlert key={key} alert={alert} />
-      ))}
+      <NoticeAlert
+        key={String(latestAlert.notice_id ?? latestAlert.timestamp ?? "notice")}
+        alert={latestAlert}
+      />
     </section>
   );
 }
