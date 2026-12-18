@@ -35,16 +35,20 @@ async function fetchNoticeAlerts(navigate) {
 }
 
 function NoticeAlert({ alert }) {
-  const title = typeof alert.title === "string" ? alert.title : "";
+  const title = typeof alert.title === "string" ? alert.title.trim() : "";
   const description =
-    typeof alert.description === "string" ? alert.description : "";
-  const overview = typeof alert.overview === "string" ? alert.overview : "";
-  const image = typeof alert.image === "string" ? alert.image : "";
+    typeof alert.description === "string" ? alert.description.trim() : "";
+  const overview =
+    typeof alert.overview === "string" ? alert.overview.trim() : "";
+  const image = typeof alert.image === "string" ? alert.image.trim() : "";
+  const hasDetails = Boolean(description && overview);
 
   return (
     <article
       className={`notice-banner ${
-        image ? "notice-banner--image" : "notice-banner--text"
+        image
+          ? "notice-banner--image"
+          : `notice-banner--text${hasDetails ? " notice-banner--text-detailed" : ""}`
       }`}
       aria-label={title || "Notice"}
     >
@@ -65,24 +69,24 @@ function NoticeAlert({ alert }) {
         />
       )}
       {!image && (
-        <span className="notice-banner__icon" aria-hidden="true">
-          <i className="ri-megaphone-line" />
-        </span>
-      )}
-      <div className="notice-banner__content">
-        {!image && title && (
-          <h2 className="notice-banner__title">{title}</h2>
-        )}
-        {!image && description && (
-          <p className="notice-banner__description">{description}</p>
-        )}
-        {!image && overview && (
-          <div className="notice-banner__overview">
-            <h3>Overview</h3>
-            <p>{overview}</p>
+        <>
+          <span className="notice-banner__icon" aria-hidden="true">
+            <i className="ri-megaphone-line" />
+          </span>
+          <div className="notice-banner__content">
+            {title && <h2 className="notice-banner__title">{title}</h2>}
+            {description && (
+              <p className="notice-banner__description">{description}</p>
+            )}
+            {overview && (
+              <div className="notice-banner__overview">
+                <h3>Overview</h3>
+                <p>{overview}</p>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </article>
   );
 }
@@ -109,7 +113,9 @@ export default function NoticeAlerts() {
   }
 
   const latestAlert = alerts.find((alert) => {
-    return alert.title || alert.description || alert.overview || alert.image;
+    return ["title", "description", "overview", "image"].some(
+      (key) => typeof alert[key] === "string" && alert[key].trim() !== ""
+    );
   });
 
   if (!latestAlert) return null;

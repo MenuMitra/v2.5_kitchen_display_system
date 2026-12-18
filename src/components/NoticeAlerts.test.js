@@ -45,4 +45,71 @@ describe("NoticeAlerts", () => {
     expect(screen.queryByText("Older notice")).not.toBeInTheDocument();
     expect(screen.queryByText("Oldest notice")).not.toBeInTheDocument();
   });
+
+  test("renders title-only text banner without detailed layout class or empty fields", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => [
+        {
+          notice_id: 4,
+          title: "Only title notice",
+          description: "   ",
+          overview: "",
+        },
+      ],
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    const { container } = render(
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <NoticeAlerts />
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Only title notice")).toBeInTheDocument();
+    const article = container.querySelector("article.notice-banner--text");
+    expect(article).toBeInTheDocument();
+    expect(article).not.toHaveClass("notice-banner--text-detailed");
+    expect(container.querySelector(".notice-banner__description")).toBeNull();
+    expect(container.querySelector(".notice-banner__overview")).toBeNull();
+  });
+
+  test("renders title and description banner without overview", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => [
+        {
+          notice_id: 5,
+          title: "Title with description",
+          description: "Short description text",
+        },
+      ],
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    const { container } = render(
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <NoticeAlerts />
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByText("Title with description")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Short description text")).toBeInTheDocument();
+    const article = container.querySelector("article.notice-banner--text");
+    expect(article).toBeInTheDocument();
+    expect(article).not.toHaveClass("notice-banner--text-detailed");
+    expect(container.querySelector(".notice-banner__overview")).toBeNull();
+  });
 });
