@@ -1158,7 +1158,7 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
         selectedOutlet={{ outlet_id: currentOutletId, name: outletName }}
         subscriptionData={subscriptionData}
       />
-      <NoticeAlerts />
+      {isValidOutletId && <NoticeAlerts />}
       {!outletName ? (
         <div className="flex flex-col min-h-screen justify-between">
           <div>

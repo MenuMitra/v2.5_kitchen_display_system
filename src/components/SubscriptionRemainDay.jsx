@@ -74,6 +74,10 @@ const SubscriptionRemainDay = ({ selectedOutlet, dateRange, subscriptionData: pr
     return null;
   }
 
+  if (!subscriptionData) {
+    return null;
+  }
+
   const currentDate = new Date();
   const startDate = parseDateSafe(subscriptionData?.start_date);
   const endDate = parseDateSafe(subscriptionData?.end_date);
