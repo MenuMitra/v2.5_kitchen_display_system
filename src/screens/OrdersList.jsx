@@ -9,7 +9,11 @@ import React, {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import Header from "../components/Header";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import {
+  useQuery,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 import { V2_COMMON_BASE, V2_4_POS_BASE, WS_ORDER_BASE } from "../config";
 import { authService } from "../services/authService";
 import { buildAuthHeaders, getDeviceSessionFields } from "../utils/apiClient";
@@ -17,9 +21,11 @@ import { logoutAndRedirect } from "../utils/authStorage";
 import { createOrderWebSocket } from "../utils/orderWebSocket";
 import { notifyOrderEvent, requestNotificationPermission } from "../utils/orderNotifications";
 import { buildAllOrders, buildPickUpOrders, getVisibleCookingOrders } from "../utils/orderTabs";
+import NoticeAlerts from "../components/NoticeAlerts";
 
 const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const userRole = localStorage.getItem("user_role") || "";
 
   const [placedOrders, setPlacedOrders] = useState([]);
@@ -230,13 +236,23 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
         }
         refetch();
       },
+      onNoticeAlertRemoved: (noticeId) => {
+        queryClient.setQueryData(["notice-alerts"], (alerts) =>
+          Array.isArray(alerts)
+            ? alerts.filter(
+                (alert) => String(alert.notice_id) !== String(noticeId)
+              )
+            : alerts
+        );
+        queryClient.invalidateQueries({ queryKey: ["notice-alerts"] });
+      },
     });
 
     return () => {
       connection?.close();
       setIsWsConnected(false);
     };
-  }, [accessToken, canConnectWs, currentOutletId, refetch]);
+  }, [accessToken, canConnectWs, currentOutletId, queryClient, refetch]);
 
   const optimisticOrdersRef = useRef(new Map());
 
@@ -1142,6 +1158,7 @@ const OrdersList = forwardRef(({ outletId, onSubscriptionDataChange }, ref) => {
         selectedOutlet={{ outlet_id: currentOutletId, name: outletName }}
         subscriptionData={subscriptionData}
       />
+      {isValidOutletId && <NoticeAlerts />}
       {!outletName ? (
         <div className="flex flex-col min-h-screen justify-between">
           <div>
